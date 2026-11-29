@@ -1,1 +1,243 @@
-# Federated-Learning-Across-Simulated-Devices
+# Federated Learning Across Simulated Devices
+
+### A Mathematical and Experimental Comparison of Centralised Gradient Descent, Mini-Batch SGD, and Federated Averaging (FedAvg)
+
+## Overview
+
+This project investigates and compares three optimization approaches for machine learning: **Centralised Gradient Descent (GD), Mini-Batch Stochastic Gradient Descent (SGD), and Federated Averaging (FedAvg)**.
+
+The objective is to understand how these algorithms behave when training a machine learning model on centralized data versus data distributed across multiple simulated devices.
+
+Using the MNIST handwritten digit classification dataset, we implement and evaluate the three optimization methods under different data distributions, client configurations, and local training settings.
+
+Particular attention is given to the effects of non-IID data distributions, communication overhead, convergence behaviour, and the scalability of federated learning as the number of clients increases.
+
+The core implementation is developed from scratch using **NumPy**, with machine learning libraries used only for validation and comparison on smaller test cases.
+
+## Objectives
+
+- Implement Centralised Gradient Descent, Mini-Batch SGD, and FedAvg.
+- Develop a common mathematical framework for comparing all three methods.
+- Implement a Softmax Regression model with L2 regularization.
+- Simulate distributed training across 10–100 clients.
+- Investigate the impact of IID and non-IID data distributions.
+- Analyse the influence of local training steps and client participation.
+- Compare model accuracy against communication rounds and gradient evaluations.
+- Evaluate computational complexity, memory requirements, and communication costs.
+- Validate theoretical results through controlled experiments and mathematical tests.
+- Investigate failure cases and explain their behaviour mathematically.
+
+## Algorithms Implemented
+
+### 1. Centralised Gradient Descent (GD)
+
+Centralised Gradient Descent computes the gradient using the complete training dataset at every iteration and updates the model parameters using the calculated gradient.
+
+It serves as the centralized optimization baseline for evaluating the other approaches.
+
+### 2. Mini-Batch Stochastic Gradient Descent (SGD)
+
+Mini-Batch SGD updates model parameters using gradients computed from smaller subsets of the training data.
+
+The implementation investigates:
+- Mini-batch sampling with and without replacement.
+- Constant and decreasing learning-rate schedules.
+- Gradient estimator unbiasedness.
+- Gradient variance and batch-size effects.
+- Convergence behaviour and the stochastic noise floor.
+
+### 3. Federated Averaging (FedAvg)
+
+FedAvg simulates a distributed learning environment in which multiple clients independently train local models without sharing their raw training data.
+
+The process consists of:
+1. A central server distributes the current global model to participating clients.
+2. Each client performs a specified number of local optimization steps.
+3. Clients send their updated model parameters to the server.
+4. The server aggregates the received models using weighted averaging.
+5. The updated global model is distributed for the next communication round.
+
+The implementation investigates local training steps, client participation, client data heterogeneity, and communication overhead.
+
+## Dataset
+
+**MNIST Handwritten Digit Classification**
+
+| Property | Description |
+|---|---|
+| Dataset | MNIST |
+| Training samples | 60,000 |
+| Testing samples | 10,000 |
+| Image dimensions | 28 × 28 |
+| Input features | 784 |
+| Number of classes | 10 |
+| Task | Multi-class classification |
+| Data loading | torchvision or Keras |
+
+The images are normalized and converted into NumPy arrays for the core implementations.
+
+The training dataset is partitioned across simulated clients to construct centralized and federated training environments.
+
+## Experimental Configuration
+
+### Client Simulation
+
+The federated learning environment simulates multiple independent devices.
+
+- Number of clients: 10–100.
+- IID distribution: Samples are distributed randomly across clients.
+- Non-IID distribution: Clients receive heterogeneous class distributions.
+- Dirichlet label distribution and class-based shard partitioning.
+- Unequal client dataset sizes.
+- Full and partial client participation.
+
+### Experimental Parameters
+
+The experiments investigate the influence of:
+
+- Number of clients (N).
+- Number of local training steps (K).
+- Mini-batch size.
+- Learning rate.
+- Regularization strength (λ).
+- Client participation fraction.
+- IID versus non-IID data distributions.
+- Numerical precision (float32 versus float64).
+
+The final configurations and parameter values will be documented in `DECISIONS.md`.
+
+## Evaluation Metrics
+
+All methods are evaluated using a common logging and measurement framework.
+
+| Metric | Purpose |
+|---|---|
+| Test Accuracy | Classification performance |
+| Training Objective | Optimization progress |
+| Suboptimality | Difference from reference optimal objective |
+| Communication Rounds | Distributed training efficiency |
+| Gradient Evaluations | Computational fairness |
+| Communication Cost | Number of transmitted parameters and bytes |
+| Wall-Clock Time | Runtime performance |
+| Memory Complexity | Storage requirements |
+| Confidence Intervals | Statistical reliability across random seeds |
+
+## Planned Experiments
+
+1. **Accuracy vs Communication Rounds:** Compare all three algorithms under IID data distributions.
+2. **Non-IID Data Evaluation:** Investigate how increasing data heterogeneity affects FedAvg.
+3. **Client Scalability:** Evaluate performance with at least five client counts between 10 and 100.
+4. **Local Training Steps:** Study the influence of different values of K on FedAvg.
+5. **Batch Size Analysis:** Examine the relationship between mini-batch size, gradient variance, and convergence.
+6. **Learning Rate Stability:** Investigate divergence and oscillation when the learning rate exceeds the stability limit.
+7. **Computational Complexity:** Measure execution time across different problem sizes and compare fitted log-log slopes against theoretical complexity.
+8. **Numerical Precision:** Compare float32 and float64 implementations.
+9. **Partial Participation:** Study the effect of sampling only a fraction of clients in each communication round.
+10. **Quadratic Sandbox:** Validate the theoretical fixed-point behaviour of FedAvg using synthetic heterogeneous quadratic objectives.
+
+## Mathematical Foundations
+
+The project connects the implementation and experimental results to the mathematical concepts covered in the Mathematical Algorithms for AI syllabus.
+
+| Syllabus Unit | Mathematical Concepts |
+|---|---|
+| Unit I | Eigenvalues, positive semidefinite matrices, affine iterations, and stability |
+| Unit II | Least squares, covariance, variance, and regression-based complexity analysis |
+| Unit III | Least Mean Squares (LMS) and its relationship with SGD, spectral theorem |
+| Unit IV | Matrix calculus, gradients, Hessians, convexity, and convergence analysis |
+| Unit V | Convex optimization, federated learning, duality, and constrained optimization |
+
+The mathematical analysis includes convergence properties, computational complexity, gradient variance, client drift, and the fixed-point behaviour of federated optimization.
+
+## Project Structure
+
+```text
+el20-federated/
+│
+├── README.md
+├── requirements.txt
+├── make_all.py
+├── DECISIONS.md
+├── AI_LOG.md
+├── CONTRIBUTIONS.md
+├── references.bib
+│
+├── src/
+│   ├── data.py
+│   ├── partition.py
+│   ├── model.py
+│   ├── metrics.py
+│   ├── gd.py
+│   ├── sgd.py
+│   ├── fedavg.py
+│   ├── timing.py
+│   ├── fit.py
+│   ├── stats.py
+│   └── quadratic_sandbox.py
+│
+├── experiments/
+│
+├── tests/
+│   ├── test_gradcheck.py
+│   ├── test_library_match.py
+│   ├── test_fedavg_k1_equals_gd.py
+│   ├── test_partition.py
+│   ├── test_sgd_unbiased.py
+│   └── test_sgd_variance_scaling.py
+│
+├── results/
+├── figures/
+│
+├── report/
+└── slides/
+```
+
+## Validation and Testing
+
+Mathematical properties are validated through automated tests.
+
+- Finite-difference gradient verification.
+- Comparison with scikit-learn's multinomial logistic regression on a small dataset.
+- Verification of FedAvg with one local step and full client participation against centralized GD.
+- Validation of client data partitioning.
+- Mini-batch gradient unbiasedness testing.
+- Gradient variance scaling experiments.
+- Reproducibility checks using fixed random seeds.
+- Comparison of theoretical and measured convergence behaviour.
+
+## Reproducibility
+
+The project aims to maintain reproducible experimental results through:
+
+- Fixed random seeds.
+- Consistent dataset partitions across methods.
+- Common evaluation metrics and stopping criteria.
+- Version-controlled dependencies.
+- Automated experiment execution.
+- Automated generation of figures and comparison tables.
+
+To regenerate the experiments and figures, run:
+
+```bash
+python make_all.py
+```
+
+
+## References
+
+1. McMahan, B. et al. (2017). *Communication-Efficient Learning of Deep Networks from Decentralized Data*. AISTATS 2017.
+2. Boyd, S. and Vandenberghe, L. *Convex Optimization*.
+3. Bottou, L., Curtis, F. E., and Nocedal, J. (2018). *Optimization Methods for Large-Scale Machine Learning*.
+4. Charles, Z. and Konečný, J. *On the Benefits and Risks of Local Updates for Federated Learning*.
+5. Mangold, P. et al. (2024). Research on the convergence and fixed-point behaviour of local and federated optimization.
+
+Additional references and verified reading sections are maintained in `references.bib`.
+
+## Project Information
+
+**Course:** AI255TBC – Mathematical Algorithms for AI  
+**Institution:** RV College of Engineering    
+
+---
+
+*This repository contains the implementation, mathematical analysis, experiments, and evaluation of centralized and federated optimization methods. Experimental results and conclusions will be added after execution and validation.*
