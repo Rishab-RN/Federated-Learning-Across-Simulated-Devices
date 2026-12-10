@@ -26,3 +26,15 @@ def hessian_vector(x, weights, direction, penalty):
     weighted_mean = (probabilities * score_change).sum(axis=1, keepdims=True)
     change = probabilities * (score_change - weighted_mean)
     return (x.T @ change) / len(x) + penalty * direction
+
+
+def dual_lower_bound(x, labels, weights, penalty):
+    """Evaluate the entropy dual at the current probabilities (all parameters penalised)."""
+    if penalty <= 0:
+        raise ValueError("The dual certificate requires a positive penalty")
+    log_probs = log_probabilities(x, weights)
+    probs = np.exp(log_probs)
+    entropy = -np.sum(probs * log_probs) / len(x)
+    probs[np.arange(len(x)), labels] -= 1
+    data_gradient = x.T @ probs / len(x)
+    return float(entropy - np.sum(data_gradient**2) / (2 * penalty))

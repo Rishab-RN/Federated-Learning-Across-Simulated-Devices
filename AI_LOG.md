@@ -8,3 +8,4 @@
 | 2026-12-10 | Member A | ChatGPT (Codex) | Prepare a separate A-Z project workflow and demo guide. | Added a planning playbook covering derivation questions, validation, system design, experiments and demo rehearsal. |
 | 2026-12-11 | Member A | ChatGPT (Codex) | Prepare a mathematical study companion for A1–A7. | Added prerequisite practice derivations, project proof prompts and viva checks for independent work. |
 | 2026-12-11 | Member A | ChatGPT (Codex) | Start coding the Member A baseline. | Suggested and tested NumPy softmax, Hessian-vector products, centralised GD, validation tests and MNIST runner. Student review and reproduction pending. |
+| 2026-12-11 | Member A | ChatGPT (Codex) | Audit GD completeness, explain MNIST provenance, and prepare the comparison experiments. | Added and tested synchronous GD logging, client-count controls, convexity and certificate diagnostics, stress and timing runners. Full MNIST run and student interpretation pending. |

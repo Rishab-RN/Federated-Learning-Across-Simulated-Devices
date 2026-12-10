@@ -29,6 +29,65 @@ The solver uses float64, a penalised bias and average cross-entropy plus half th
 penalty coefficient times the squared weight norm. The terminal gradient check is counted
 as a full pass. Pooled training uses zero network rounds.
 
+### Download MNIST and generate the Member A comparison
+
+From the repository root on Windows, download the same archive used by Keras:
+
+```powershell
+New-Item -ItemType Directory -Force data | Out-Null
+Invoke-WebRequest 'https://storage.googleapis.com/tensorflow/tf-keras-datasets/mnist.npz' -OutFile data/mnist.npz
+Get-FileHash data/mnist.npz -Algorithm SHA256
+```
+
+Expected SHA-256: `731c5ac602752760c8e48fbffcf8c3b850d9dc2a2aedcf2cc48468fc17b673d1`.
+The full archive has 60,000 train and 10,000 test images. The bundled pilot is separate.
+
+```powershell
+$env:OMP_NUM_THREADS='1'
+$env:OPENBLAS_NUM_THREADS='1'
+$env:MKL_NUM_THREADS='1'
+python member_a_study.py --archive examples/mnist-pilot-100-10.npz --clients 10 --reference-steps 40000 --output results/pilot-analysis
+python member_a_study.py --archive data/mnist.npz --clients 10 --output results/full-gd
+```
+
+Use new output directories. The second command uses all training images; for a shorter preliminary run add
+`--train-size 2000`. Reference solves run once per penalty. Increase `--reference-steps` for tighter references
+if the CSV reports `converged=False`. Use `--sweep` with no additional penalties to run just the primary penalty.
+The default L2 penalty is 0.01. Test accuracy is a reporting metric; choose settings independently of the test set.
+
+* `rounds.csv`, `accuracy_rounds.png`: full-participation synchronous GD, including the untrained round zero.
+  Every client evaluates at identical weights. Gradients are weighted by image count; this reproduces pooled GD.
+  A round counts one unicast model per client down and an equal-size gradient per client up.
+  The simulated training time excludes evaluation and network latency. Checkpoints use a pooled evaluator;
+  evaluator gradient work is listed separately and incurs no simulated training traffic.
+* `regularisation.csv`: certified lower/upper Hessian bounds, conservative condition-number bound, local top
+  eigenvalue estimate and residual, reference convergence, and entropy dual certificate. With current probabilities
+  as the dual point, the gap equals the squared full-gradient norm divided by twice the penalty in exact arithmetic.
+* `timing.csv`, `time_size.png`: median and quartiles from seven calls after warm-up at each of five sample counts
+  with fixed feature/class counts. The manifest records a fitted log–log slope and the actual thread pools.
+* `step_stress.csv`: shared bias direction under a conservative step and an unstable step. Compare measured and
+  predicted mean bias. `indices.npz` records training selection and client indices within that selection.
+
+For the final comparison give B and C the same training selection, partition, test set, penalty and initial weights.
+Pass `--client-grid` to measure both split types at all five client counts in one run; references and
+timings are computed once. Each additional configuration saves its client indices and round weights.
+Use the same checkpoint schedule, seed list and tuning budget. Record held-out accuracy and pooled loss against
+rounds, example gradients, bytes and time. Run the client grid 10, 25, 50, 75 and 100 under both IID-style
+and label-skew partitions. Report spread across seeds. The reference GD curve should agree across partitions
+up to roundoff, although transmitted bytes and simulator timings can differ.
+
+| Method | Training work per update or round (dense) | Unicast training payload |
+| --- | --- | --- |
+| Pooled GD | O(n d C) per update | Zero after pooling |
+| Synchronous full GD | O(n d C) across all clients per round | 2 m d C s bytes |
+| Pooled mini-batch SGD | O(b d C) per update | Zero after pooling; count actual participating clients for its distributed equivalent |
+| FedAvg, K local mini-batch steps | O(m K b d C) across participating clients per round | 2 m d C s bytes |
+
+Here m counts participating clients, b examples per batch, s bytes per scalar and d includes bias.
+With full local gradients FedAvg work is O(K d C times the sum of participating client sizes).
+A full GD pass needs O(n d + n C + d C) memory; mini-batch score buffers scale with b instead of n.
+Client copies and stored local models add memory in a simulator. A centralised iteration alone is never a network round.
+
 This project investigates and compares three optimization approaches for machine learning: **Centralised Gradient Descent (GD), Mini-Batch Stochastic Gradient Descent (SGD), and Federated Averaging (FedAvg)**.
 
 The objective is to understand how these algorithms behave when training a machine learning model on centralized data versus data distributed across multiple simulated devices.
