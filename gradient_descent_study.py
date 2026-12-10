@@ -1,4 +1,4 @@
-"""Member A's experiments. Run from the repository root; see README for examples."""
+"""Centralised and synchronous gradient descent experiments. Run from the repository root; see README for examples."""
 
 import argparse
 import csv

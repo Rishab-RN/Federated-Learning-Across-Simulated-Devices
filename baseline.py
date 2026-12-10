@@ -1,4 +1,4 @@
-"""Run the Member A baseline on MNIST and save the reproducible reference inputs."""
+"""Run the centralised GD baseline on MNIST and save the reproducible reference inputs."""
 
 import argparse
 import csv

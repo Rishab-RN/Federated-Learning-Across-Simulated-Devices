@@ -4,7 +4,7 @@
 
 ## Overview
 
-### Run Member A's baseline
+### Run the centralised GD baseline
 
 From this repository directory, install dependencies with `python -m pip install -r requirements.txt`.
 The bundled offline pilot needs only NumPy. Run a numerical and scikit-learn check with
@@ -29,7 +29,7 @@ The solver uses float64, a penalised bias and average cross-entropy plus half th
 penalty coefficient times the squared weight norm. The terminal gradient check is counted
 as a full pass. Pooled training uses zero network rounds.
 
-### Download MNIST and generate the Member A comparison
+### Download MNIST and generate the gradient descent comparison
 
 From the repository root on Windows, download the same archive used by Keras:
 
@@ -46,8 +46,8 @@ The full archive has 60,000 train and 10,000 test images. The bundled pilot is s
 $env:OMP_NUM_THREADS='1'
 $env:OPENBLAS_NUM_THREADS='1'
 $env:MKL_NUM_THREADS='1'
-python member_a_study.py --archive examples/mnist-pilot-100-10.npz --clients 10 --reference-steps 40000 --output results/pilot-analysis
-python member_a_study.py --archive data/mnist.npz --clients 10 --output results/full-gd
+python gradient_descent_study.py --archive examples/mnist-pilot-100-10.npz --clients 10 --reference-steps 40000 --output results/pilot-analysis
+python gradient_descent_study.py --archive data/mnist.npz --clients 10 --output results/full-gd
 ```
 
 Use new output directories. The second command uses all training images; for a shorter preliminary run add
@@ -68,7 +68,7 @@ The default L2 penalty is 0.01. Test accuracy is a reporting metric; choose sett
 * `step_stress.csv`: shared bias direction under a conservative step and an unstable step. Compare measured and
   predicted mean bias. `indices.npz` records training selection and client indices within that selection.
 
-For the final comparison give B and C the same training selection, partition, test set, penalty and initial weights.
+For the final comparison use the same training selection, partition, test set, penalty and initial weights.
 Pass `--client-grid` to measure both split types at all five client counts in one run; references and
 timings are computed once. Each additional configuration saves its client indices and round weights.
 Use the same checkpoint schedule, seed list and tuning budget. Record held-out accuracy and pooled loss against
