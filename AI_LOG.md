@@ -7,3 +7,4 @@
 | 2026-12-10 | Member A | ChatGPT (Codex) | Create a beginner study guide covering Topic 20, the mathematics, experiments and course requirements. | Created a separate study guide with concept explanations and practice questions. Team to record any suggestions adopted. |
 | 2026-12-10 | Member A | ChatGPT (Codex) | Prepare a separate A-Z project workflow and demo guide. | Added a planning playbook covering derivation questions, validation, system design, experiments and demo rehearsal. |
 | 2026-12-11 | Member A | ChatGPT (Codex) | Prepare a mathematical study companion for A1–A7. | Added prerequisite practice derivations, project proof prompts and viva checks for independent work. |
+| 2026-12-11 | Member A | ChatGPT (Codex) | Start coding the Member A baseline. | Suggested and tested NumPy softmax, Hessian-vector products, centralised GD, validation tests and MNIST runner. Student review and reproduction pending. |

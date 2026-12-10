@@ -4,6 +4,31 @@
 
 ## Overview
 
+### Run Member A's baseline
+
+From this repository directory, install dependencies with `python -m pip install -r requirements.txt`.
+The bundled offline pilot needs only NumPy. Run a numerical and scikit-learn check with
+`python -m unittest discover -s tests -v`.
+
+```bash
+python baseline.py --archive examples/mnist-pilot-100-10.npz --steps 10000 --tolerance 1e-6 --output results/pilot
+python baseline.py --train-size 2000 --steps 100 --output results/subset
+```
+
+The first command uses 100 real training images and 10 test images from
+[the Make Your Own Neural Network MNIST examples](https://github.com/makeyourownneuralnetwork/makeyourownneuralnetwork/tree/master/mnist_dataset).
+The archive preserves CSV row order and uint8 pixels. Source blobs for train and test respectively:
+`76f1588cb2a499d76a2eee35acfbcf6b26eb4647` and `2eb1befad4869b1b824d9158df4e0f273fd86097`.
+It is a small correctness check. The second command loads official MNIST via torchvision,
+with a seeded training subset and the official test split. Omit `--train-size` for full training.
+An existing Keras-format MNIST archive also works with `--archive`.
+
+Each command needs a new output directory. It saves training indices, final weights,
+per-step loss and gradient norm, and a JSON summary including the stopping reason.
+The solver uses float64, a penalised bias and average cross-entropy plus half the
+penalty coefficient times the squared weight norm. The terminal gradient check is counted
+as a full pass. Pooled training uses zero network rounds.
+
 This project investigates and compares three optimization approaches for machine learning: **Centralised Gradient Descent (GD), Mini-Batch Stochastic Gradient Descent (SGD), and Federated Averaging (FedAvg)**.
 
 The objective is to understand how these algorithms behave when training a machine learning model on centralized data versus data distributed across multiple simulated devices.
@@ -27,7 +52,7 @@ The core implementation is developed from scratch using **NumPy**, with machine 
 - Validate theoretical results through controlled experiments and mathematical tests.
 - Investigate failure cases and explain their behaviour mathematically.
 
-## Algorithms Implemented
+## Algorithms in the project plan
 
 ### 1. Centralised Gradient Descent (GD)
 
@@ -216,11 +241,7 @@ The project aims to maintain reproducible experimental results through:
 - Automated experiment execution.
 - Automated generation of figures and comparison tables.
 
-To regenerate the experiments and figures, run:
-
-```bash
-python make_all.py
-```
+The baseline commands above are implemented. The full-study runner, SGD and FedAvg are planned.
 
 
 ## References
