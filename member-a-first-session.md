@@ -1,8 +1,10 @@
 # Member A · First mathematics session
 
-Working sheet for the team notebook. Write your attempts by hand in your own notation. Keep each assumption next to the first line that needs it. Member C can independently check your reasoning before you share it with Member B.
+Member A works through the centralised mathematics independently, then shares the completed work with the team. For each question, record your prediction, your working, a check that could expose an error, and what you learned. Keep each assumption next to the first line that needs it.
 
 ## Start with one image
+
+**First question.** Imagine one image that could be either a 3 or an 8. If the score difference favours 3 by an amount that gives odds of three to one, what fraction of the total probability belongs to 3? Use equally sized shares to check your reasoning. Then replace those odds by a positive symbol and see whether the same argument works.
 
 Suppose two possible digit classes receive scores $u$ and $v$. You want positive probabilities summing to one, and you choose their odds to be `exp(u − v)`. If the same constant is added to both scores, what information about the image has changed?
 
@@ -43,4 +45,4 @@ Read Yu, Huang and Lin, section 4.1 and equations (38)–(39), for the establish
 - **Communication.** A pooled GD or SGD update has no client exchange after pooling. For accuracy against communication rounds, explicitly simulate synchronous distributed equivalents: broadcast a common model and reduce full gradients for GD or gradients of the chosen global mini-batch for SGD. State the batch sampling and weighting. Compare with one FedAvg broadcast and return after several local steps. Also compare accuracy at equal example-gradient budgets and state whether checkpoint traffic is included.
 - **Hardware.** Start on paper. If the model has `P` parameters, how much storage is needed for a dense Hessian versus a single Hessian-vector product output? What other arrays must be live to compute that product? Count model payloads from the participating clients, distinguishing per-client unicast from a shared broadcast. Later, time matrix operations at the same precision and thread count. Single-machine timings and modelled network transfer answer different questions.
 
-**First handoff.** Bring your handwritten two-class solution, the ten-class objective with shapes, and your explanation of the client weights. C checks A's derivation, A checks B's, and B checks C's. The work plan assigns A the centralised real-MNIST baseline and its small-case validation once the objective is agreed.
+**Handoff after Member A finishes.** Keep the two-class solution, ten-class objective and client-weight argument in your working notes as you proceed to the gradient, curvature, GD convergence, baseline validation and failure case. Share the completed work together. C can then check A's derivation, A can check B's, and B can check C's.
