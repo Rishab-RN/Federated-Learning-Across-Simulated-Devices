@@ -1,6 +1,6 @@
-# Member A · First mathematics session
+# Softmax regression worksheet
 
-Member A works through the centralised mathematics independently, then shares the completed work with the team. For each question, record your prediction, your working, a check that could expose an error, and what you learned. Keep each assumption next to the first line that needs it.
+Work through the centralised mathematics before sharing the completed baseline. For each question, record your prediction, your working, a check that could expose an error, and what you learned. Keep each assumption next to the first line that needs it.
 
 ## Start with one image
 
@@ -39,10 +39,10 @@ Read Yu, Huang and Lin, section 4.1 and equations (38)–(39), for the establish
 
 ## Hand the other members an experiment they can audit
 
-- **Member B, mini-batch SGD.** Agree on the same pooled training loss, regularisation and stopping tolerance. Count individual example gradients processed. Pair method comparisons on the same partition seeds and report spread across independent repeats. Points along a single training curve are dependent.
-- **Member C, FedAvg.** Start all clients at the same weights. With every client participating, full local gradients, common step size, sample-count weights and exactly one local step, compare one aggregated update against Member A's pooled update. This is the first mathematical consistency check, including under label skew. Next allow a second local step and identify exactly where the two calculations cease to use the same weights for gradient evaluation.
+- **Mini-batch SGD.** Agree on the same pooled training loss, regularisation and stopping tolerance. Count individual example gradients processed. Pair method comparisons on the same partition seeds and report spread across independent repeats. Points along a single training curve are dependent.
+- **FedAvg.** Start all clients at the same weights. With every client participating, full local gradients, common step size, sample-count weights and exactly one local step, compare one aggregated update against the pooled GD update. This is the first mathematical consistency check, including under label skew. Next allow a second local step and identify exactly where the two calculations cease to use the same weights for gradient evaluation.
 - **Client-count study.** Hold the pooled MNIST training set and evaluation set fixed. Sweep at least five client counts spanning 10–100. Pair IID and label-skew conditions at each count and record client sizes and label proportions. Test whether changing the client count also changes the realised skew. Keep local steps distinct from local epochs. Use torchvision or Keras for ingestion and basic NumPy operations for the solvers.
 - **Communication.** A pooled GD or SGD update has no client exchange after pooling. For accuracy against communication rounds, explicitly simulate synchronous distributed equivalents: broadcast a common model and reduce full gradients for GD or gradients of the chosen global mini-batch for SGD. State the batch sampling and weighting. Compare with one FedAvg broadcast and return after several local steps. Also compare accuracy at equal example-gradient budgets and state whether checkpoint traffic is included.
 - **Hardware.** Start on paper. If the model has `P` parameters, how much storage is needed for a dense Hessian versus a single Hessian-vector product output? What other arrays must be live to compute that product? Count model payloads from the participating clients, distinguishing per-client unicast from a shared broadcast. Later, time matrix operations at the same precision and thread count. Single-machine timings and modelled network transfer answer different questions.
 
-**Handoff after Member A finishes.** Keep the two-class solution, ten-class objective and client-weight argument in your working notes as you proceed to the gradient, curvature, GD convergence, baseline validation and failure case. Share the completed work together. C can then check A's derivation, A can check B's, and B can check C's.
+**Baseline handoff.** Keep the two-class solution, ten-class objective and client-weight argument in your working notes as you proceed to the gradient, curvature, GD convergence, baseline validation and failure case. Share the completed work together. Arrange independent peer review for each method.

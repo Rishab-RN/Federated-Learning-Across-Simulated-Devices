@@ -2,7 +2,7 @@ import unittest
 
 import numpy as np
 
-from member_a_study import aggregate, curvature_bound, partitions
+from gradient_descent_study import aggregate, curvature_bound, partitions
 from src.model import dual_lower_bound, hessian_vector, loss_gradient
 
 
