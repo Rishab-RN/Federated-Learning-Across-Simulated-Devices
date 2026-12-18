@@ -1,0 +1,16 @@
+{
+  "args": {
+    "archive": "data\\mnist.npz",
+    "output": "evidence\\study",
+    "rounds": 50,
+    "seeds": [
+      7,
+      17,
+      27
+    ]
+  },
+  "numpy": "2.3.5",
+  "platform": "Windows-11-10.0.22631-SP0",
+  "train": 60000,
+  "test": 10000
+}

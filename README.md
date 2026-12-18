@@ -4,10 +4,66 @@
 
 ## Overview
 
+Read the [seven-page mathematical report](report/overview.pdf) or present the
+[14-slide Beamer deck](slides/main.pdf). Both are editable in LaTeX
+([report source](report/overview.tex), [slide source](slides/main.tex)).
+The earlier worksheets in docs/ provide background.
+
+**Finding.** At 50 rounds, ten clients and 60,000 training image gradients,
+four-step FedAvg reached 88.36% mean test accuracy on random partitions
+and 85.39% on label-sorted partitions. Distributed SGD reached 85.03% on both.
+The same 50 rounds of full GD cost 3,000,000 training image gradients.
+See [all 28 configurations](evidence/study/final.csv) and
+[per-seed checkpoints](evidence/study/rounds.csv).
+
+### Reproduce the comparison
+
+Use Python 3.12 and a fresh output directory. For the full run download and
+verify the MNIST archive using the command below. The offline pilot checks
+execution only. All solvers use explicit updates with NumPy array operations.
+Scikit-learn supplies an independent test. Matplotlib draws the charts.
+
+```powershell
+python -m pip install -r requirements.txt
+python -m unittest discover -s tests -v
+$env:OPENBLAS_NUM_THREADS='1'
+$env:OMP_NUM_THREADS='1'
+$env:MKL_NUM_THREADS='1'
+python make_all.py --archive examples/mnist-pilot-100-10.npz --rounds 2 --seeds 7 --output results/demo
+python make_all.py --archive data/mnist.npz --output results/full
+# Replot from disk without retraining
+python -m src.figures results/full
+# Build the presentation and report with the published charts
+tectonic slides/main.tex
+tectonic report/overview.tex
+```
+
+The published run uses all 60,000 training images, 10,000 held-out images,
+zero initial weights, a penalised intercept, penalty 0.01, step 0.1, and seeds
+7, 17 and 27. Synchronous GD is deterministic and runs once. SGD draws a
+global batch with replacement and reduces gradients over the devices touched.
+FedAvg takes 30-image local batches with replacement. A full local gradient is
+also available by setting batch=None. For the main comparison 10 devices each
+take four steps, matching the 1,200-image SGD draw in work. Varying local steps,
+clients or participation changes work. The server counts unicast bytes both ways.
+Timings exclude checkpoint evaluation and network delay.
+
+Under [evidence/study](evidence/study), rounds.csv records cumulative training
+work, evaluation gradients, bytes, update seconds, objective, accuracy, gap
+against the numerical reference and the gradient certificate. Primary runs log
+rounds 0, 1 and multiples of five plus the last round. Extended sweeps log the
+last round only. summary.csv and final.csv report means and 95% percentile
+bootstrap endpoints for accuracy and gap (5,000 resamples of seeds, very limited
+with three runs). clients.csv gives digit counts. reference/ stores certified
+weights and diagnostics for three penalties. drift.csv tests a second-order
+prediction. variance.csv, quadratic.csv, stress.csv, rates.csv and timing.csv
+contain the controlled checks described in the report. Wall times vary by host.
+
+
 ### Run the centralised GD baseline
 
 From this repository directory, install dependencies with `python -m pip install -r requirements.txt`.
-The bundled offline pilot needs only NumPy. Run a numerical and scikit-learn check with
+The standalone baseline on the offline archive needs only NumPy. Run a numerical and scikit-learn check with
 `python -m unittest discover -s tests -v`.
 
 ```bash
@@ -68,13 +124,7 @@ The default L2 penalty is 0.01. Test accuracy is a reporting metric; choose sett
 * `step_stress.csv`: shared bias direction under a conservative step and an unstable step. Compare measured and
   predicted mean bias. `indices.npz` records training selection and client indices within that selection.
 
-For the final comparison use the same training selection, partition, test set, penalty and initial weights.
-Pass `--client-grid` to measure both split types at all five client counts in one run; references and
-timings are computed once. Each additional configuration saves its client indices and round weights.
-Use the same checkpoint schedule, seed list and tuning budget. Record held-out accuracy and pooled loss against
-rounds, example gradients, bytes and time. Run the client grid 10, 25, 50, 75 and 100 under both IID-style
-and label-skew partitions. Report spread across seeds. The reference GD curve should agree across partitions
-up to roundoff, although transmitted bytes and simulator timings can differ.
+For an independent synchronous GD control, pass `--client-grid` to the GD study. The pooled trajectory is invariant to these partitions up to roundoff.
 
 | Method | Training work per update or round (dense) | Unicast training payload |
 | --- | --- | --- |
@@ -111,7 +161,7 @@ The core implementation is developed from scratch using **NumPy**, with machine 
 - Validate theoretical results through controlled experiments and mathematical tests.
 - Investigate failure cases and explain their behaviour mathematically.
 
-## Algorithms in the project plan
+## Algorithms
 
 ### 1. Centralised Gradient Descent (GD)
 
@@ -188,7 +238,7 @@ The experiments investigate the influence of:
 - IID versus non-IID data distributions.
 - Numerical precision (float32 versus float64).
 
-The final configurations and parameter values will be documented in `DECISIONS.md`.
+The [run matrix](make_all.py) and [recorded settings](evidence/study/run.json) specify the configurations.
 
 ## Evaluation Metrics
 
@@ -206,7 +256,7 @@ All methods are evaluated using a common logging and measurement framework.
 | Memory Complexity | Storage requirements |
 | Confidence Intervals | Statistical reliability across random seeds |
 
-## Planned Experiments
+## Experiments
 
 1. **Accuracy vs Communication Rounds:** Compare all three algorithms under IID data distributions.
 2. **Non-IID Data Evaluation:** Investigate how increasing data heterogeneity affects FedAvg.
@@ -233,48 +283,15 @@ The project connects the implementation and experimental results to the mathemat
 
 The mathematical analysis includes convergence properties, computational complexity, gradient variance, client drift, and the fixed-point behaviour of federated optimization.
 
-## Project Structure
+## Project structure
 
-```text
-el20-federated/
-│
-├── README.md
-├── requirements.txt
-├── make_all.py
-├── DECISIONS.md
-├── AI_LOG.md
-├── CONTRIBUTIONS.md
-├── references.bib
-│
-├── src/
-│   ├── data.py
-│   ├── partition.py
-│   ├── model.py
-│   ├── metrics.py
-│   ├── gd.py
-│   ├── sgd.py
-│   ├── fedavg.py
-│   ├── timing.py
-│   ├── fit.py
-│   ├── stats.py
-│   └── quadratic_sandbox.py
-│
-├── experiments/
-│
-├── tests/
-│   ├── test_gradcheck.py
-│   ├── test_library_match.py
-│   ├── test_fedavg_k1_equals_gd.py
-│   ├── test_partition.py
-│   ├── test_sgd_unbiased.py
-│   └── test_sgd_variance_scaling.py
-│
-├── results/
-├── figures/
-│
-├── report/
-└── slides/
-```
+- `src/data.py`, `src/model.py`, `src/gd.py` implement preprocessing, softmax and pooled GD.
+- `src/distributed.py` contains the sampling rules, partitions, SGD and FedAvg.
+- `src/reference.py` solves the reference problem using accelerated full gradients.
+- `src/diagnostics.py` and `src/figures.py` run mathematical checks and summarise experiments.
+- `make_all.py` runs the comparison. The two original entry points support standalone GD experiments.
+- `tests/` contains numerical and algebraic checks. `evidence/study/` contains the full run.
+- `slides/` and `report/` hold the presentation and project overview.
 
 ## Validation and Testing
 
@@ -291,7 +308,7 @@ Mathematical properties are validated through automated tests.
 
 ## Reproducibility
 
-The project aims to maintain reproducible experimental results through:
+Reproduction uses the following controls.
 
 - Fixed random seeds.
 - Consistent dataset partitions across methods.
@@ -300,7 +317,7 @@ The project aims to maintain reproducible experimental results through:
 - Automated experiment execution.
 - Automated generation of figures and comparison tables.
 
-The baseline commands above are implemented. The full-study runner, SGD and FedAvg are planned.
+
 
 
 ## References
@@ -309,15 +326,8 @@ The baseline commands above are implemented. The full-study runner, SGD and FedA
 2. Boyd, S. and Vandenberghe, L. *Convex Optimization*.
 3. Bottou, L., Curtis, F. E., and Nocedal, J. (2018). *Optimization Methods for Large-Scale Machine Learning*.
 4. Charles, Z. and Konečný, J. *On the Benefits and Risks of Local Updates for Federated Learning*.
-5. Mangold, P. et al. (2024). Research on the convergence and fixed-point behaviour of local and federated optimization.
-
-Additional references and verified reading sections are maintained in `references.bib`.
 
 ## Project Information
 
 **Course:** AI255TBC – Mathematical Algorithms for AI  
-**Institution:** RV College of Engineering    
-
----
-
-*This repository contains the implementation, mathematical analysis, experiments, and evaluation of centralized and federated optimization methods. Experimental results and conclusions will be added after execution and validation.*
+**Institution:** RV College of Engineering

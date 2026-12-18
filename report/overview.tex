@@ -1,0 +1,203 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=23mm]{geometry}
+\usepackage{amsmath,amssymb,graphicx,xcolor}
+\definecolor{ink}{HTML}{143148}
+\definecolor{sea}{HTML}{006F68}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5pt}
+\renewcommand{\arraystretch}{1.23}
+\newcommand{\head}[2]{\noindent{\small\color{sea}\bfseries EL20 \quad / \quad #1 \hfill RV College of Engineering}\par
+\vspace{2mm}{\LARGE\bfseries\color{ink}#2}\par\vspace{2mm}}
+\newcommand{\sub}[1]{\par\medskip{\large\bfseries\color{sea}#1}\par}
+\newcommand{\source}[1]{\par{\small\color{ink}Evidence in \texttt{evidence/study/}\quad #1}\par}
+\newcommand{\E}{\mathbb E}
+\newcommand{\norm}[1]{\left\|#1\right\|}
+\begin{document}
+\head{01 \quad Project overview}{Federated learning across simulated devices}
+{\large Mathematical Algorithms for AI \quad / \quad AI255TBC}
+
+\sub{Do four local steps buy more progress per exchange?}
+We trained a linear ten-class classifier on all 60,000 MNIST training images. We kept 10,000 test images separate. With ten simulated devices and 50 exchanges, four local updates per round raised mean test accuracy from 85.03\% for a single global stochastic update to 88.36\% on random splits. Sorting the same images by digit reduced the four-step result to 85.39\%. Both stochastic methods processed 1,200 image gradients per round.
+
+\begin{center}
+\includegraphics[width=.80\linewidth]{../evidence/study/accuracy.pdf}
+\end{center}
+{\small Curves begin at round one. The stochastic curves average seeds 7, 17 and 27. Full GD is deterministic up to floating-point order. At round zero all scores tie, so the classifier predicts digit zero and scores 9.80\%.}
+
+\sub{What we built}
+The initial code loaded MNIST, computed stable softmax loss and derivatives, and implemented pooled and synchronous gradient descent (GD). We added mini-batch stochastic gradient descent (SGD), federated averaging (FedAvg), unequal and label-skewed partitions, partial participation, shared accounting, a numerical reference and reproducible diagnostics.
+
+The central question is where the methods evaluate the gradient. SGD samples images at one common model. FedAvg lets devices move independently before averaging. We study this distinction with an exact quadratic example and a two-step approximation on the actual MNIST objective. These are applications of known optimisation principles. All reported measurements come from the supplied experiment files.
+\source{rounds.csv, final.csv, clients.csv and run.json}
+\newpage
+
+\head{02 \quad First principles}{From a digit to a certified objective}
+Divide each pixel by 255 and append 1 for a penalised intercept. Stack rows $x_i^\top$ in $X\in\mathbb R^{n\times785}$. The ten columns of $W$ score the classes. For scores $z=W^\top x$, probabilities proportional to $e^{z_j}$ give log odds $z_j-z_k$. Subtracting $\max_j z_j$ leaves the ratios unchanged and avoids overflow. For one-hot targets $Y$ and probabilities $P$,
+\[
+ F(W)=\frac1n\sum_i\left(\log\sum_j e^{z_{ij}}-z_{i,y_i}\right)
+       +\frac{\lambda}{2}\norm{W}_F^2,\qquad G=\frac{X^\top(P-Y)}n+\lambda W .
+\]
+Indeed $d\log\sum e^{z_j}=\sum p_j\,dz_j$. Subtract $dz_y$ and use $dz=V^\top x$ to read off the coefficient of $V$ in the Frobenius inner product.
+
+\sub{Why the minimum is unique}
+Differentiate again. With $a_i=V^\top x_i$ and $C_i=\operatorname{diag}(p_i)-p_ip_i^\top$,
+\[
+ D^2F[V,V]=\frac1n\sum_i a_i^\top C_i a_i+\lambda\norm V_F^2
+ =\frac1n\sum_i\operatorname{Var}_{j\sim p_i}(a_{ij})+\lambda\norm V_F^2.
+\]
+The variance vanishes for identical columns of $V$. Each absolute row sum of $C_i$ is $2p_j(1-p_j)\le1/2$. Thus $\mu=\lambda$ and $L=\lambda+\lambda_{\max}(X^\top X)/(2n)$ bound the Hessian below and above. A positive penalty makes $F$ coercive and strongly convex. At $\lambda=.01$, $L=19.51631$ and $L/\mu\le1951.64$ using this upper bound.
+
+\sub{A lower bound independent of the training method}
+For any probability rows $Q$, concavity of log gives $\log\sum e^{z_j}\ge q^\top z+H(q)$ with entropy $H(q)=-\sum q_j\log q_j$. Minimise the resulting affine term plus the penalty over $W$ by completing the square. Writing $A=X^\top(Q-Y)/n$ gives
+\[
+ D(Q)=\frac1n\sum_i H(q_i)-\frac{\norm A_F^2}{2\lambda}\le F^\star,\qquad
+ F(W)-D(P)=\frac{\norm G_F^2}{2\lambda}.
+\]
+Equality in the log bound at $Q=P$ gives the last identity. This certificate costs a full gradient. A large value need not imply large error.
+
+For the reference only, take $U^+=Z-G(Z)/L$, then extrapolate $Z^+=U^++\beta(U^+-U)$ with $\beta=(1-\sqrt{\mu/L})/(1+\sqrt{\mu/L})$, starting at zero. After 533 updates the gradient norm was $9.94\times10^{-7}$. We obtained
+$0.5551074323150\le F^\star\le0.5551074323645$.
+Subtracting the numerical reference understates excess loss by at most $5\times10^{-11}$.
+\source{reference/opt0.json, opt0.npy and certificate.pdf}
+\newpage
+
+\head{03 \quad Optimisation}{Step size, conditioning and sampling noise}
+\sub{Full gradients}
+Smoothness gives $F(W-\eta G)\le F(W)-\eta(1-L\eta/2)\norm G_F^2$.
+Combining this with the certificate gives, at $\eta=1/L$, an excess-loss factor of at most $1-\mu/L$ per step. Since $1-u\le e^{-u}$, $\lceil(L/\mu)\log(\Delta_0/\epsilon)\rceil$ steps suffice for target $\epsilon<\Delta_0$. The shared comparison step $.1$ lies just below $2/L$ for the pooled objective. This bound gives no such guarantee for individual batches.
+
+\begin{center}
+\begin{tabular}{rrrr}
+Penalty & $L/\mu$ bound & Observed gap at step 10 & Theoretical ceiling\\ \hline
+.01 & 1951.63 & 1.29361 & 1.73854\\
+.10 & 196.06 & .76627 & 1.14050\\
+1.00 & 20.51 & .09820 & .23606
+\end{tabular}
+\end{center}
+Here each run uses $1/L$ and its own optimum. Stronger regularisation changes the problem itself. A common class shift evolves by $1-\eta\lambda$, so its magnitude grows if $\eta>2/\lambda$. The separate GD study tests this exact direction. The sufficient global bound $2/L$ need not be the first observed failure point.
+
+\sub{Mini-batch gradients}
+Let $g_i$ include $\lambda W$, and $\sigma^2=n^{-1}\sum_i\norm{g_i-G}_F^2$. A uniform draw has mean $G$. Expanding the squared norm of the average of $b$ centred draws cancels independent cross terms, leaving $\sigma^2/b$. For distinct draws the expected cross product is $-\sigma^2/(n-1)$ because centred gradients sum to zero. The result becomes $\sigma^2(n-b)/(b(n-1))$. The regulariser cancels on centring.
+
+At zero, each data gradient has squared norm $.9\norm{x_i}^2$. On the first 1,000 images, 500 independent batches of size 100 gave variance .768 versus .771 predicted with replacement, and .695 versus .694 without. Across 50 rounds on full MNIST, batch sizes 30, 300 and 1,200 yielded 83.36\%, 85.10\% and 85.03\% accuracy. Variance reduction does not guarantee a higher test score.
+
+\sub{An exact noise floor}
+For squared error $\tfrac12(y-x^\top w)^2$, one-sample SGD is the least mean squares update $w^+=w+\eta x(y-x^\top w)$. For unit curvature and independent zero-mean noise of variance $1/b$, $w^+=(1-\eta)w-\eta\xi$. Squaring and taking expectations gives a geometric recurrence with limit $\eta/[b(2-\eta)]$ for $0<\eta<2$. At $\eta=.1$, 4,000 paths at step 150 gave .05291 and .00510 for $b=1,10$ versus .05263 and .00526 predicted. At 2.2 the noiseless multiplier is $-1.2$. This scalar limit illustrates a mechanism, not an MNIST estimate.
+\source{rates.csv, variance.csv, stress.csv and final.csv}
+\newpage
+
+\head{04 \quad Federated optimisation}{When does averaging change the answer?}
+Client $c$ has mean objective $F_c$ with the same penalty. Set $p_c=n_c/n$, so $F=\sum p_cF_c$. Each image carries weight $p_c/n_c=1/n$ and the penalty appears exactly once. Uniform client weights would give images on smaller devices more influence. One local full step on every device yields
+\[
+ \sum_c p_c(W-\eta g_c)=W-\eta G,\qquad g_c=\nabla F_c(W).
+\]
+With a single client the algorithm reduces to ordinary local training. With many clients, a missing class has positive data derivative $x_i p_{ij}$ on every nonzero pixel, pushing its score down under descent. The penalty pulls weights toward zero.
+
+\sub{The first disagreement is a curvature effect}
+For two full local steps expand $g_c(W-\eta g_c)=g_c-\eta H_cg_c+O(\eta^2)$. Subtract two pooled steps. Since $\sum p_c H_c=H$ and $\sum p_c g_c=G$,
+\[
+ W_{\rm Fed,2}-W_{\rm GD,2}
+ =\eta^2\sum_c p_c(H_c-H)(g_c-G)+O(\eta^3).
+\]
+This is a weighted cross moment. Large local gradients can cancel if all clients have the same curvature. We multiply Hessians by directions directly using $C_i$ from page 2. Starting from the numerical reference, ten clients and seed 7 gave the following Frobenius norms.
+\begin{center}
+\begin{tabular}{lrrrr}
+Split & $\eta$ & Leading term & Actual drift & Vector residual\\ \hline
+Random & .10 & $9.16\,10^{-6}$ & $9.01\,10^{-6}$ & $3.81\,10^{-7}$\\
+Sorted & .10 & .011626 & .006666 & .005222\\
+Sorted & .03 & .001046 & .000898 & .000159\\
+Sorted & .01 & .000116 & .000111 & .000006
+\end{tabular}
+\end{center}
+Under skew the residual relative to actual drift falls from 78\% to 5.4\% as the step shrinks tenfold. The expansion describes one round near a specified model.
+
+\sub{A case where we can solve the entire trajectory}
+For $f_c(w)=h_c(w-u_c)^2/2$ a step multiplies displacement from $u_c$ by $1-\eta h_c$. Set $q_c=1-(1-\eta h_c)^K$. The round is affine with slope $1-\sum p_c q_c$ and intercept $\sum p_cq_cu_c$. If the slope has magnitude below one, the limit is $\sum p_cq_cu_c/\sum p_cq_c$. The pooled optimum uses $h_c$ instead of $q_c$.
+
+Take equal weights, $h=(1,4)$, $u=(-1,2)$ and $\eta=.1$. At $K=1,4,32$, the predicted limits 1.400, 1.150 and .526 match 200 simulated rounds to rounding. As $K$ grows the weights approach equality and the limit approaches .5. Equal curvatures remove the bias. These are consequences of the local quadratic analysis in [2].
+\source{drift.csv and quadratic.csv}
+\newpage
+
+\head{05 \quad Accounting}{A round and a training pass measure different work}
+We used zero initial weights, $\lambda=.01$, $\eta=.1$, 50 rounds and float64 unless stated. Each SGD batch is a global uniform sample with replacement. Grouping by device and weighting by the number drawn reproduces the pooled step. FedAvg takes $K$ independent local batches of 30 with replacement and averages model changes. Full GD uses one complete gradient per device. Checkpoints use float64 even for float32 training.
+
+\begin{center}
+\begin{tabular}{lrrrr}
+Ten clients & Gradients at round 50 & Accuracy & Excess loss & Certificate\\ \hline
+Full GD & 3,000,000 & 85.01\% & .2845 & 2.929\\
+SGD, batch 1,200 & 60,000 & 85.03\% & .2851 & 3.070\\
+FedAvg, random, $K=4$ & 60,000 & 88.36\% & .0485 & .293\\
+FedAvg, sorted, $K=4$ & 60,000 & 85.39\% & .2048 & 3.523
+\end{tabular}
+\end{center}
+\begin{center}
+\includegraphics[width=.72\linewidth]{../evidence/study/work.pdf}
+\end{center}
+At 60,000 training gradients GD has made just one step (68.08\% accuracy). Its 50-round comparison uses 50 times the training work of the other two. The 12 pooled checkpoints in each main run cost a further 720,000 image gradients, logged separately. The simulator excludes test inference, evaluation and reference solving from update times and traffic.
+
+\sub{Arithmetic and memory}
+For $d=785$, $C=10$, dense GD costs $O(ndC)$ per update. SGD costs $O(bdC)$, or $O(ndC)$ per $n$ draws. FedAvg costs $O(aKbdC)$ for $a$ active devices. The simulator stores $O(nd)$ features and streams client changes into a $dC$ accumulator. Scores take $O(bC)$ for a batch or $O(nC)$ for pooled evaluation. One unicast round transfers $2adCs$ bytes for $s$ bytes per entry. Pooled methods incur zero exchanges after pooling.
+
+For five training sizes, we regressed log median time (seven calls after warm-up) on log size. The slope $\sum(x-\bar x)(y-\bar y)/\sum(x-\bar x)^2$ was .970 for full GD, $-.033$ for pooled SGD with fixed batch 30 and .042 for ten-client FedAvg with fixed $K=4$. Expected exponents are 1, 0 and 0. Cache and setup costs affect short runs.
+\source{timing.csv, rounds.csv, summary.csv and work.pdf}
+\newpage
+
+\head{06 \quad Sensitivity}{What changes when clients see different digits?}
+We shuffled images before splitting equally or sorting by label into contiguous shards. For Dirichlet splits we reserved one random image per device, then allocated each class using its own symmetric Dirichlet proportions and multinomial counts. Unequal random splits use one Dirichlet size draw. We measure label disparity by $\sum_c p_c\norm{\pi_c-\pi}_1/2$ for local and global label frequencies.
+
+\begin{center}
+\begin{tabular}{lrrr}
+Ten clients, $K=4$ & Disparity & Accuracy & Excess loss\\ \hline
+Random & .014 & 88.36\% & .0485\\
+Unequal random & .012 & 88.26\% & .0515\\
+Dirichlet $\alpha=1$ & .329 & 88.27\% & .0565\\
+Dirichlet $\alpha=.1$ & .641 & 87.10\% & .1035\\
+Sorted & .852 & 85.39\% & .2048
+\end{tabular}
+\end{center}
+\sub{How much local work helps?}
+\begin{center}
+\begin{tabular}{lrrrrr}
+Devices at $K=4$ & 10 & 25 & 50 & 75 & 100\\ \hline
+Random accuracy (\%) & 88.36 & 88.48 & 88.35 & 88.43 & 88.37\\
+Sorted accuracy (\%) & 85.39 & 86.11 & 86.02 & 86.00 & 85.99
+\end{tabular}
+\end{center}
+Going from 10 to 100 clients multiplies traffic and gradients by ten with little random-split gain. With ten clients and $K=1,2,4,8$, random accuracy rose through 84.86, 86.72, 88.36 and 89.43\%. Sorted accuracy was 84.71, 85.55, 85.39 and 85.01\%. Its excess loss still fell from .2371 at two steps to .1971 at eight. Increasing $K$ increases both work and the effective first-order step $K\eta$.
+
+\sub{Two ways to halve the payload}
+For a uniform subset $S$ of $a$ out of $m$ clients we add $(m/a)\sum_{c\in S}p_c\Delta_c$ to the common model. Each inclusion probability is $a/m$, so the expected update equals the full-participation update conditional on potential local changes. Sampling variance follows page 3 with population $mp_c\Delta_c$ and sample size $a$.
+
+With five of ten clients, 50 rounds used 31.4 MB instead of 62.8 MB. Sorted accuracy fell to 81.52\% (79.47--83.55\% across seeds). This change also halves work. Float32 at full participation used the same 31.4 MB and preserved both mean accuracies to two decimals. It offers a better first trade in this short simulation.
+
+Three-seed percentile bootstrap ranges for $K=4$ were 88.22--88.48\% random and 85.31--85.49\% sorted. With only three seeds these span the observed extremes. They describe run variability on a fixed test set and cannot support a precise population ranking.
+\source{clients.csv, final.csv and summary.csv}
+\newpage
+
+\head{07 \quad Reproduction}{How to audit the comparison}
+\sub{Rebuild the evidence}
+Use the README download command and verify the SHA-256 before running the full experiment. The archive contains the official training and test arrays. The separate 100-image pilot tests the pipeline. Use a fresh output directory for each run.
+\begin{verbatim}
+python -m pip install -r requirements.txt
+python -m unittest discover -s tests -v
+python make_all.py --archive data/mnist.npz --output results/run
+python -m src.figures results/run
+\end{verbatim}
+The final command replots saved data without training. The report and slides use the published figures in \texttt{evidence/study}. For a new run, change their figure paths and update quoted numbers. Tectonic compiles both documents from the repository root.
+
+\sub{Where to look}
+\texttt{src/data.py} and \texttt{src/model.py} handle preprocessing, log probabilities, gradients, Hessian products and dual evaluation. \texttt{baseline.py} runs pooled GD. \texttt{gradient\_descent\_study.py} provides the full-gradient grid and common-shift stress test.
+
+\texttt{src/distributed.py} contains partitions, batch sampling, pooled and distributed SGD and client averaging. \texttt{make\_all.py} defines the run matrix, accounting and checkpoints. The seed controls partitioning and seed plus 1,000 controls training draws. Primary curves include rounds 0, 1 and every fifth round. Extended sweeps store endpoints.
+
+\texttt{src/reference.py} computes the accelerated reference. \texttt{src/diagnostics.py} produces the variance, noise, timing, conditioning, quadratic and drift checks. \texttt{src/figures.py} groups runs and resamples seeds 5,000 times for percentile intervals. The ten tests include directional derivatives, an independent scikit-learn optimum, partition coverage, exact sampling moments, replay, client weighting and fixed points.
+
+\sub{Decision and limits}
+For ten clients with strong label skew, start validation at two local steps with all clients and float32, then compare against a global batch under the same work budget. This combines separate findings. The joint two-step float32 setting still needs validation. A serial simulator measures neither device latency nor energy. It provides no privacy guarantee. A longer experiment and a separate validation set would be needed to select deployment settings or establish an asymptotic MNIST floor.
+
+\sub{Reading behind the derivations}
+{\small [1] McMahan et al. (2017), Communication-Efficient Learning of Deep Networks from Decentralized Data, AISTATS, Algorithm 1.\\
+{}[2] Charles and Kone\v{c}n\'y, On the Outsized Importance of Learning Rates in Local Update Methods, arXiv 2007.00878, quadratic surrogate analysis.\\
+{}[3] Boyd and Vandenberghe, Convex Optimization, chapters 5 and 9.\\
+{}[4] Yu, Huang and Lin (2011), Dual Coordinate Descent Methods for Logistic Regression and Maximum Entropy Models, section 4.1.}
+\end{document}

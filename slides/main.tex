@@ -1,0 +1,219 @@
+\documentclass[aspectratio=169,11pt]{beamer}
+\definecolor{ink}{HTML}{143148}
+\definecolor{teal}{HTML}{006F68}
+\definecolor{berry}{HTML}{893360}
+\setbeamercolor{normal text}{fg=ink}
+\setbeamercolor{structure}{fg=teal}
+\setbeamercolor{frametitle}{fg=ink}
+\setbeamerfont{frametitle}{size=\Large,series=\bfseries}
+\setbeamertemplate{navigation symbols}{}
+\setbeamersize{text margin left=9mm,text margin right=9mm}
+\setbeamertemplate{footline}{\hspace{9mm}\color{teal}\small EL20 \quad Mathematical Algorithms for AI\hfill\insertframenumber\hspace{9mm}\vspace{4mm}}
+\newcommand{\key}[1]{\textcolor{teal}{\textbf{#1}}}
+\newcommand{\gap}{\par\vspace{3mm}}
+\newcommand{\chart}[1]{\includegraphics[width=\linewidth]{../evidence/study/#1.pdf}}
+\begin{document}
+\begin{frame}[plain]
+\key{RV College of Engineering \quad / \quad AI255TBC}\par\vspace{9mm}
+{\huge\bfseries Federated learning across\\[2mm] simulated devices}\par\vspace{6mm}
+{\Large When do local updates change the solution?}
+\par\vspace{10mm}
+MNIST \quad / \quad Gradient descent, mini-batch SGD and FedAvg
+\end{frame}
+
+\begin{frame}{One objective for 60,000 handwritten digits}
+Each image gives 784 scaled pixels and a constant feature. The ten columns of $W$ assign scores $z=W^\top x$ to the digits.
+\[
+ p_j=\frac{e^{z_j}}{\sum_\ell e^{z_\ell}},
+ \qquad \log\frac{p_j}{p_k}=x^\top(w_j-w_k).
+\]
+Doubling the odds adds $\log 2$ to the score difference.
+\gap
+\key{Training objective}\quad Average the surprise of the true labels and penalise every weight, including the intercept.
+\[
+ F(W)=\frac{1}{n}\sum_i -\log p_{i,y_i}+\frac{\lambda}{2}\|W\|_F^2,\qquad \lambda=0.01.
+\]
+\end{frame}
+
+\begin{frame}{The gradient measures error and curvature measures variance}
+Differentiating $\log\sum_j e^{z_j}-z_y$ gives $p-e_y$. Stacking the rows gives the full update direction
+\[
+ G=\nabla F(W)=X^\top(P-Y)/n+\lambda W.
+\]
+A perturbation $V$ changes the score of class $j$ by $x_i^\top v_j$.
+\[
+ D^2 F(W)[V,V]=\frac1n\sum_i\operatorname{Var}_{j\sim p_i}(x_i^\top v_j)
+ +\lambda\|V\|_F^2.
+\]
+\key{A common shift leaves every probability unchanged.} The penalty supplies curvature even in this direction, so the minimum is unique.
+\end{frame}
+
+\begin{frame}{How close is a model to the minimum?}
+Strong convexity gives a lower bound for every displacement $D$.
+\[
+ F(W+D)\ge F(W)+\langle G,D\rangle+\tfrac{\lambda}{2}\|D\|_F^2
+\]
+The right side is smallest at $D=-G/\lambda$. Therefore
+\[
+ \key{$0\le F(W)-F^\star\le \|G\|_F^2/(2\lambda).$}
+\]
+The reference loss was $0.55510743236$ with certified error below $5\times10^{-11}$. Each check required a full training pass.
+\gap
+A large upper bound alone cannot establish a persistent error.
+\end{frame}
+
+\begin{frame}{A larger batch reduces noise at a fixed model}
+Let $g_i$ be an image gradient and $\sigma^2$ the mean squared distance from the full gradient. Independent draws give
+\[
+ \mathbb E[\bar g_b]=G,\qquad
+ \mathbb E\|\bar g_b-G\|^2=\frac{\sigma^2}{b}.
+\]
+Without replacement, multiply by $(n-b)/(n-1)$.
+\gap
+\begin{center}
+\begin{tabular}{lrr}
+\key{100 images per draw} & Predicted & Measured\\ \hline
+With replacement & 0.771 & 0.768\\
+Without replacement & 0.694 & 0.695
+\end{tabular}
+\end{center}
+\small We used 500 draws from the first 1,000 training images at $W=0$.
+\end{frame}
+
+\begin{frame}{One full local step reproduces pooled GD}
+Client $c$ holds $n_c$ images. Give its mean loss weight $p_c=n_c/n$ so every image counts equally.
+\[
+ \sum_c p_c(W-\eta\nabla F_c(W))
+ =W-\eta\sum_c p_c\nabla F_c(W)
+ =W-\eta\nabla F(W).
+\]
+\key{This holds even if each device sees only one digit.}
+\gap
+It requires all clients, a shared starting point, full local gradients and a common step size. At step two, each device evaluates its gradient at a different model.
+\end{frame}
+
+\begin{frame}{The second step exposes client disagreement}
+Write $g_c=\nabla F_c(W)$, $H_c=\nabla^2 F_c(W)$ and $G,H$ for their weighted means. Taylor expansion gives
+\[
+ W_{\rm Fed,2}-W_{\rm GD,2}
+ =\eta^2\sum_c p_c(H_c-H)(g_c-G)+O(\eta^3).
+\]
+\key{Test at the MNIST reference}\quad Ten clients, full gradients, seed 7.
+\begin{center}
+\begin{tabular}{lrrr}
+Split & Step size & Predicted norm & Observed norm\\ \hline
+Random & 0.10 & $9.16\,10^{-6}$ & $9.01\,10^{-6}$\\
+Sorted by label & 0.10 & 0.01163 & 0.00667\\
+Sorted by label & 0.01 & 0.000116 & 0.000111
+\end{tabular}
+\end{center}
+The smaller step brings the prediction closer in relative terms.
+\end{frame}
+
+\begin{frame}{A quadratic example separates speed from bias}
+Two equally weighted clients minimise $\tfrac12 h_c(w-u_c)^2$ with $(h_1,h_2)=(1,4)$ and $(u_1,u_2)=(-1,2)$. Each step multiplies local error by $1-0.1h_c$.
+\[
+ q_c=1-(1-0.1h_c)^K,\qquad w_\infty=\frac{\sum_c q_c u_c}{\sum_c q_c}.
+\]
+\begin{center}
+\begin{tabular}{rrrr}
+$K$ & Round multiplier & Predicted limit & After 200 rounds\\ \hline
+1 & 0.750 & 1.400 & 1.400\\
+4 & 0.393 & 1.150 & 1.150\\
+32 & 0.017 & 0.526 & 0.526
+\end{tabular}
+\end{center}
+\key{Longer local training accelerates convergence to a different point.}
+\end{frame}
+
+\begin{frame}{What can ten clients do in one round?}
+One round sends the model to each active device and receives a gradient or a model of the same size.
+\gap
+\begin{center}
+\begin{tabular}{lrr}
+Method & Image gradients & Update rule\\ \hline
+Synchronous GD & 60,000 & Full gradient\\
+Distributed SGD & 1,200 & One global batch\\
+FedAvg & $10\times4\times30=1{,}200$ & Four local steps
+\end{tabular}
+\end{center}
+\gap
+Ten active devices exchange $2\times10\times785\times10\times8$ bytes, or \key{1.256 MB per round} in float64.
+\gap
+We used zero initial weights, $\eta=0.1$ and 10,000 held-out images. Pooled training alone incurs zero rounds after data collection.
+\end{frame}
+
+\begin{frame}{Label skew reduces FedAvg's gain at 50 rounds}
+\begin{columns}[onlytextwidth]
+\column{.68\linewidth}\chart{accuracy}
+\column{.30\linewidth}
+\key{FedAvg}\\
+88.36\% random\\
+85.39\% sorted
+\gap
+\key{SGD}\\
+85.03\% on both
+\gap
+\key{Full GD}\\
+85.01\%
+\end{columns}
+\gap
+\small Curves start at round one. We averaged three seeds for stochastic runs. Full GD is deterministic.
+\end{frame}
+
+\begin{frame}{Equal work gives GD just one update}
+\begin{columns}[onlytextwidth]
+\column{.67\linewidth}\chart{work}
+\column{.31\linewidth}
+At 60,000 image gradients, excess loss was
+\gap
+1.642 for GD\\
+0.285 for SGD\\
+0.205 for skewed FedAvg\\
+\key{0.049 for random FedAvg.}
+\end{columns}
+\gap
+\small GD used one exchange and the other methods used 50. The horizontal axis excludes pooled evaluation passes.
+\end{frame}
+
+\begin{frame}{Two ways to halve communication cost}
+\begin{center}
+\begin{tabular}{lrrr}
+Four local steps & Traffic over 50 rounds & Random & Sorted\\ \hline
+10 clients, float64 & 62.8 MB & 88.36\% & 85.39\%\\
+10 clients, float32 & 31.4 MB & 88.36\% & 85.39\%\\
+5 of 10, float64 & 31.4 MB & 88.26\% & 81.52\%
+\end{tabular}
+\end{center}
+\gap
+\key{Reducing precision kept all ten clients in the average.}
+\gap
+Sampling half the clients also halved the training work. A round could miss entire digits on the sorted split. The experiment cannot separate lost coverage from reduced work.
+\end{frame}
+
+\begin{frame}{How many local steps should we take?}
+\begin{center}
+\begin{tabular}{rrrr}
+Local steps & Image gradients in 50 rounds & Random & Sorted\\ \hline
+1 & 15,000 & 84.86\% & 84.71\%\\
+2 & 30,000 & 86.72\% & \key{85.55\%}\\
+4 & 60,000 & 88.36\% & 85.39\%\\
+8 & 120,000 & \key{89.43\%} & 85.01\%
+\end{tabular}
+\end{center}
+\gap
+On the sorted split, eight steps used four times the work of two and gave lower mean accuracy. The training loss still fell.
+\gap
+\key{For skewed devices, start with two steps and full coverage.} Validate the choice on fresh data before deployment.
+\end{frame}
+
+\begin{frame}{What the simulation establishes}
+\key{Exact result}\quad One full step per client gives pooled GD. For quadratics we can calculate where repeated averaging converges.
+\gap
+\key{Local prediction}\quad Curvature and gradient disagreement explain the leading two-step drift on MNIST. This does not determine the eventual softmax limit.
+\gap
+\key{Scope}\quad Three seeds and 50 rounds provide a short comparison. We counted bytes and ran clients serially. Phone latency, privacy and energy remain unmeasured.
+\gap
+{\small Results and derivations accompany the project in the report and the CSV files under \texttt{evidence/study}.}
+\end{frame}
+\end{document}
